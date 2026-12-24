@@ -9,7 +9,7 @@ test('first test case', async ({ page }) => {
 
 
     await page.goto('https://rahulshettyacademy.com/loginpagePractise/');
-
+ 
     console.log(await page.title());
 
     await page.waitForTimeout(2000);

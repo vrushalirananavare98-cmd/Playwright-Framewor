@@ -1,44 +1,77 @@
+
 const base = require('@playwright/test');
-const fs = require('fs');
-const path = require('path');
 
-const test = base.test.extend({});
+exports.customtest = base.test.extend({
 
-function getDateStamp() {
-    const now = new Date();
-    const yyyy = now.getFullYear();
-    const mm = String(now.getMonth() + 1).padStart(2, '0');
-    const dd = String(now.getDate()).padStart(2, '0');
-    return `${yyyy}-${mm}-${dd}`;
-}
+    authenticatedPage: async ({ browser }, use) => {
 
-test.afterEach(async ({ page }, testInfo) => {
-    const passed = testInfo.status === testInfo.expectedStatus;
-    const outcome = passed ? 'PASSED' : 'FAILED';
+        const context = await browser.newContext();
+        const page = await context.newPage();
 
-    const screenshotsDir = path.join(__dirname, '..', '..', 'screenshots');
-    fs.mkdirSync(screenshotsDir, { recursive: true });
+        await page.goto("https://rahulshettyacademy.com/client");
 
-    const dateStamp = getDateStamp();
-    const timeStamp = new Date().toTimeString().split(' ')[0].replace(/:/g, '-');
-    const safeTitle = testInfo.title.replace(/[^a-z0-9]/gi, '_');
-    const screenshotName = `${safeTitle}_${outcome}_${dateStamp}_${timeStamp}.png`;
-    const screenshotPath = path.join(screenshotsDir, screenshotName);
+        await page.locator("#userEmail").fill("vrushali.rananavare98@gmail.com");
+        await page.locator("#userPassword").fill("Test1234");
 
-    try {
-        await page.screenshot({ path: screenshotPath, fullPage: true });
-        await testInfo.attach('screenshot', { path: screenshotPath, contentType: 'image/png' });
-    } catch (err) {
-        console.error(`Could not capture screenshot for "${testInfo.title}": ${err.message}`);
-    }
+        await page.locator("[value='Login']").click();
+        await page.waitForLoadState('networkidle');
 
-    const logPath = path.join(screenshotsDir, 'log.txt');
-    const rawMessage = testInfo.error ? testInfo.error.message : 'None';
-    const errorMessage = rawMessage.replace(/\x1b\[[0-9;]*m/g, '');
-    const logLine = `[${new Date().toISOString()}] ${outcome}: "${testInfo.title}" | Status: ${testInfo.status} | Screenshot: ${screenshotName} | Error: ${errorMessage}\n`;
-    fs.appendFileSync(logPath, logLine);
+        await use(page);
 
-    console.log(`Test ${outcome.toLowerCase()}: "${testInfo.title}" - screenshot saved at ${screenshotPath}`);
+        await context.close();
+    },
+
+    createOrder: async ({ request }, use) => {
+
+        const loginPayLoad = {
+            userEmail: "vrushali.rananavare98@gmail.com",
+            userPassword: "Test1234"
+        };
+
+        const orderPayLoad = {
+            orders: [{
+                country: "Cuba",
+                productOrderedId: "6960eac0c941646b7a8b3e68"
+            }]
+        };
+
+        // Login API
+        const loginResponse = await request.post(
+            "https://rahulshettyacademy.com/api/ecom/auth/login",
+            {
+                data: loginPayLoad
+            }
+        );
+
+        const loginResponseJson = await loginResponse.json();
+        const token = loginResponseJson.token;
+
+        console.log("Token:", token);
+
+        // Create Order API
+        const orderResponse = await request.post(
+            "https://rahulshettyacademy.com/api/ecom/order/create-order",
+            {
+                data: orderPayLoad,
+                headers: {
+                    Authorization: token,
+                    'Content-Type': 'application/json'
+                }
+            }
+        );
+
+        const orderResponseJson = await orderResponse.json();
+        console.log(orderResponseJson);
+
+        const orderId = orderResponseJson.orders[0];
+
+        await use({ token, orderId });
+        // tear down code if needed
+    
+    },
+        testDataOrder: {
+            productName: "adidas original",
+            userEmail: "vrushali.rananavare98@gmail.com",
+            userPassword: "Test1234"
+        }
 });
-
-module.exports = { test, expect: base.expect };
