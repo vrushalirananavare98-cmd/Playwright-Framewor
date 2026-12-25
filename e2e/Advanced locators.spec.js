@@ -1,7 +1,7 @@
 const { test, expect } = require('./fixtures/base');
 test.setTimeout(60000);
 const slowExcept= expect.configure({timeout:9000});// added timeout for only test case 
-test.only('Playwright speccial locators ', async ({ page }) => {
+test.only('Playwright speccial locator', async ({ page }) => {
 await page.goto("https://rahulshettyacademy.com/angularpractice/");
 await page.getByLabel("Check me out if you Love IceCreams!").click();
 await page.getByLabel("Employed").check();
